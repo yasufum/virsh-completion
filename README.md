@@ -1,6 +1,6 @@
 # virsh-completion
 
-Bash completion script for the `virsh` command (libvirt).
+Bash and Zsh completion scripts for the `virsh` command (libvirt).
 
 ## Features
 
@@ -19,9 +19,16 @@ Bash completion script for the `virsh` command (libvirt).
 - **Subcommand-specific flags** — common flags for `list`, `net-list`, `pool-list`, `undefine`, `migrate`, `autostart`, `pool-create-as`, etc.
 - **`connect` URI suggestions** — common hypervisor URIs (`qemu:///system`, `qemu+ssh://`, `xen:///`, etc.)
 
+## Files
+
+| File | Shell |
+|---|---|
+| `virsh_completion.bash` | Bash |
+| `_virsh` | Zsh |
+
 ## Installation
 
-### Per-user (recommended)
+### Bash — per-user (recommended)
 
 1. Copy the script to your home directory:
 
@@ -41,7 +48,7 @@ Bash completion script for the `virsh` command (libvirt).
    source ~/.bashrc
    ```
 
-### System-wide
+### Bash — system-wide
 
 Copy the script to the bash completion directory so it is loaded automatically for all users:
 
@@ -51,17 +58,71 @@ sudo cp virsh_completion.bash /etc/bash_completion.d/virsh
 
 No further configuration is needed. The completion will be active in new shell sessions.
 
-### One-shot (current session only)
+### Bash — one-shot (current session only)
 
 ```bash
 source /path/to/virsh_completion.bash
 ```
 
+### Zsh — per-user (recommended)
+
+1. Create a directory for custom completions and copy the file there:
+
+   ```zsh
+   mkdir -p ~/.zsh/completions
+   cp _virsh ~/.zsh/completions/_virsh
+   ```
+
+2. Add the directory to your `$fpath` and enable completions in `~/.zshrc`.
+   The `fpath` assignment must come **before** `compinit`:
+
+   ```zsh
+   fpath=(~/.zsh/completions $fpath)
+   autoload -Uz compinit && compinit
+   ```
+
+3. Reload your shell:
+
+   ```zsh
+   source ~/.zshrc
+   ```
+
+   Or rebuild the completion cache immediately:
+
+   ```zsh
+   rm -f ~/.zcompdump && compinit
+   ```
+
+### Zsh — system-wide
+
+Copy the file to a directory already on the global `$fpath`, such as the site-functions directory:
+
+```zsh
+sudo cp _virsh /usr/local/share/zsh/site-functions/_virsh
+```
+
+The completion will be active for all users in new shell sessions.
+
+### Zsh — oh-my-zsh
+
+Place the file in the custom completions directory:
+
+```zsh
+cp _virsh ~/.oh-my-zsh/completions/_virsh
+```
+
+Then reload:
+
+```zsh
+exec zsh
+```
+
 ## Requirements
 
-- **bash** with `bash-completion` package installed (`_init_completion` must be available)
 - **virsh** in `PATH`
 - The user running the shell must have permission to query libvirt (either as root or a member of the `libvirt` group)
+- **Bash**: `bash-completion` package installed (`_init_completion` must be available)
+- **Zsh**: `compinit` loaded (standard in any modern Zsh setup)
 
 ## Usage
 

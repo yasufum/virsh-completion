@@ -1,0 +1,825 @@
+#compdef virsh
+# Zsh completion for virsh
+# Place this file in a directory on your $fpath (e.g. ~/.zsh/completions/_virsh)
+
+# --- Helper functions ---
+
+_virsh_domains() {
+    local -a domains
+    domains=( ${(f)"$(virsh list --all --name 2>/dev/null)"} )
+    print -l "${domains[@]}"
+}
+
+_virsh_networks() {
+    local -a nets
+    nets=( ${(f)"$(virsh net-list --all --name 2>/dev/null)"} )
+    print -l "${nets[@]}"
+}
+
+_virsh_pools() {
+    local -a pools
+    pools=( ${(f)"$(virsh pool-list --all --name 2>/dev/null)"} )
+    print -l "${pools[@]}"
+}
+
+_virsh_interfaces() {
+    virsh iface-list --all 2>/dev/null | awk 'NR>2 && NF {print $1}'
+}
+
+_virsh_nwfilters() {
+    virsh nwfilter-list 2>/dev/null | awk 'NR>2 && NF {print $2}'
+}
+
+_virsh_secrets() {
+    virsh secret-list 2>/dev/null | awk 'NR>2 && NF {print $1}'
+}
+
+_virsh_nodedevs() {
+    virsh nodedev-list 2>/dev/null
+}
+
+_virsh_snapshots() {
+    local domain="$1"
+    [[ -n "$domain" ]] && virsh snapshot-list "$domain" 2>/dev/null | awk 'NR>2 && NF {print $1}'
+}
+
+_virsh_checkpoints() {
+    local domain="$1"
+    [[ -n "$domain" ]] && virsh checkpoint-list "$domain" 2>/dev/null | awk 'NR>2 && NF {print $1}'
+}
+
+# --- Argument completers used with _arguments ---
+
+(( $+functions[_virsh_domain_arg] )) ||
+_virsh_domain_arg() {
+    local -a domains
+    domains=( ${(f)"$(_virsh_domains)"} )
+    _describe 'domain' domains
+}
+
+(( $+functions[_virsh_network_arg] )) ||
+_virsh_network_arg() {
+    local -a nets
+    nets=( ${(f)"$(_virsh_networks)"} )
+    _describe 'network' nets
+}
+
+(( $+functions[_virsh_pool_arg] )) ||
+_virsh_pool_arg() {
+    local -a pools
+    pools=( ${(f)"$(_virsh_pools)"} )
+    _describe 'pool' pools
+}
+
+(( $+functions[_virsh_interface_arg] )) ||
+_virsh_interface_arg() {
+    local -a ifaces
+    ifaces=( ${(f)"$(_virsh_interfaces)"} )
+    _describe 'interface' ifaces
+}
+
+(( $+functions[_virsh_nwfilter_arg] )) ||
+_virsh_nwfilter_arg() {
+    local -a filters
+    filters=( ${(f)"$(_virsh_nwfilters)"} )
+    _describe 'network filter' filters
+}
+
+(( $+functions[_virsh_secret_arg] )) ||
+_virsh_secret_arg() {
+    local -a secrets
+    secrets=( ${(f)"$(_virsh_secrets)"} )
+    _describe 'secret' secrets
+}
+
+(( $+functions[_virsh_nodedev_arg] )) ||
+_virsh_nodedev_arg() {
+    local -a devs
+    devs=( ${(f)"$(_virsh_nodedevs)"} )
+    _describe 'node device' devs
+}
+
+# --- Subcommand implementations ---
+
+(( $+functions[_virsh_cmd_domain] )) ||
+_virsh_cmd_domain() {
+    # Generic: first arg is a domain name
+    _arguments '1:domain:_virsh_domain_arg'
+}
+
+(( $+functions[_virsh_cmd_list] )) ||
+_virsh_cmd_list() {
+    _arguments \
+        '--inactive[list inactive domains]' \
+        '--all[list all domains]' \
+        '--transient[list transient domains]' \
+        '--persistent[list persistent domains]' \
+        '--with-snapshot[list domains with snapshots]' \
+        '--without-snapshot[list domains without snapshots]' \
+        '--state-running[list running domains]' \
+        '--state-paused[list paused domains]' \
+        '--state-shutoff[list shut off domains]' \
+        '--state-other[list domains in other states]' \
+        '--autostart[list autostarted domains]' \
+        '--no-autostart[list domains with autostart disabled]' \
+        '--with-managed-save[list domains with managed save]' \
+        '--without-managed-save[list domains without managed save]' \
+        '--uuid[list UUIDs only]' \
+        '--name[list names only]' \
+        '--id[list IDs only]' \
+        '--table[list in table format]' \
+        '--managed-save[mark domains with managed save]' \
+        '--title[show domain title]'
+}
+
+(( $+functions[_virsh_cmd_autostart] )) ||
+_virsh_cmd_autostart() {
+    _arguments \
+        '--disable[disable autostart]' \
+        '1:domain:_virsh_domain_arg'
+}
+
+(( $+functions[_virsh_cmd_undefine] )) ||
+_virsh_cmd_undefine() {
+    _arguments \
+        '--managed-save[remove managed save state]' \
+        '--snapshots-metadata[remove all snapshots metadata]' \
+        '--checkpoints-metadata[remove all checkpoints metadata]' \
+        '--wipe-storage[wipe storage volumes]' \
+        '--remove-all-storage[remove all storage volumes]' \
+        '--delete-snapshots[delete snapshots associated with volume]' \
+        '--nvram[remove nvram file]' \
+        '--keep-nvram[keep nvram file]' \
+        '--tpm[remove TPM state]' \
+        '1:domain:_virsh_domain_arg'
+}
+
+(( $+functions[_virsh_cmd_migrate] )) ||
+_virsh_cmd_migrate() {
+    _arguments \
+        '--live[live migration]' \
+        '--offline[offline migration]' \
+        '--direct[direct migration]' \
+        '--p2p[peer-to-peer migration]' \
+        '--tunnelled[tunnelled migration]' \
+        '--persistent[make domain persistent on destination]' \
+        '--undefinesource[undefine domain on source]' \
+        '--suspend[suspend domain after migration]' \
+        '--copy-storage-all[migration with non-shared storage (full disk copy)]' \
+        '--copy-storage-inc[migration with non-shared storage (incremental)]' \
+        '--change-protection[prevent any changes while migrating]' \
+        '--unsafe[force migration even if unsafe]' \
+        '--verbose[display migration progress]' \
+        '--abort-on-error[abort on soft errors]' \
+        '--domain[domain name]:domain:_virsh_domain_arg' \
+        '--desturi[connection URI of destination host]:uri' \
+        '--migrateuri[migration URI]:uri' \
+        '--graphicsuri[graphics URI]:uri' \
+        '--listen-address[listen address for destination]:address' \
+        '--dname[rename domain on destination]:name' \
+        '--timeout[force guest to suspend after timeout]:seconds' \
+        '--timeout-suspend[timeout for suspend]:seconds' \
+        '--compressed[compress repeated pages]' \
+        '--auto-converge[force convergence]' \
+        '--postcopy[enable post-copy migration]' \
+        '--postcopy-after-precopy[switch to post-copy after one pre-copy]' \
+        '--parallel[enable parallel migration]' \
+        '--parallel-connections[number of parallel connections]:count' \
+        '--tls[use TLS]' \
+        '--xml[use updated XML for domain on destination]:file:_files' \
+        '--bandwidth[migration bandwidth limit]:MiB/s' \
+        '1:domain:_virsh_domain_arg' \
+        '2:destination URI'
+}
+
+(( $+functions[_virsh_cmd_snapshot_create_as] )) ||
+_virsh_cmd_snapshot_create_as() {
+    _arguments \
+        '--name[snapshot name]:name' \
+        '--description[snapshot description]:desc' \
+        '--print-xml[print XML without creating]' \
+        '--no-metadata[create snapshot without metadata]' \
+        '--halt[halt domain after snapshot]' \
+        '--disk-only[capture disk state only]' \
+        '--reuse-external[reuse any existing external files]' \
+        '--quiesce[quiesce guests file systems]' \
+        '--atomic[require atomic operation]' \
+        '--live[take a live snapshot]' \
+        '--memspec[memory attributes]:spec' \
+        '--diskspec[disk attributes]:spec' \
+        '1:domain:_virsh_domain_arg' \
+        '2:snapshot name'
+}
+
+(( $+functions[_virsh_cmd_snapshot_with_name] )) ||
+_virsh_cmd_snapshot_with_name() {
+    local domain="${words[2]}"
+    _arguments \
+        '1:domain:_virsh_domain_arg' \
+        "2:snapshot:(${(f)$(_virsh_snapshots "$domain")})"
+}
+
+(( $+functions[_virsh_cmd_checkpoint_create_as] )) ||
+_virsh_cmd_checkpoint_create_as() {
+    _arguments \
+        '--name[checkpoint name]:name' \
+        '--description[checkpoint description]:desc' \
+        '--print-xml[print XML without creating]' \
+        '--quiesce[quiesce guest file systems]' \
+        '--diskspec[disk attributes]:spec' \
+        '1:domain:_virsh_domain_arg' \
+        '2:checkpoint name'
+}
+
+(( $+functions[_virsh_cmd_checkpoint_with_name] )) ||
+_virsh_cmd_checkpoint_with_name() {
+    local domain="${words[2]}"
+    _arguments \
+        '1:domain:_virsh_domain_arg' \
+        "2:checkpoint:(${(f)$(_virsh_checkpoints "$domain")})"
+}
+
+(( $+functions[_virsh_cmd_net_list] )) ||
+_virsh_cmd_net_list() {
+    _arguments \
+        '--inactive[list inactive networks]' \
+        '--all[list all networks]' \
+        '--persistent[list persistent networks]' \
+        '--transient[list transient networks]' \
+        '--autostart[list autostart-enabled networks]' \
+        '--no-autostart[list networks with autostart disabled]' \
+        '--uuid[list UUIDs only]' \
+        '--name[list names only]' \
+        '--table[list in table format]'
+}
+
+(( $+functions[_virsh_cmd_pool_list] )) ||
+_virsh_cmd_pool_list() {
+    _arguments \
+        '--inactive[list inactive pools]' \
+        '--all[list all pools]' \
+        '--transient[list transient pools]' \
+        '--persistent[list persistent pools]' \
+        '--autostart[list autostart-enabled pools]' \
+        '--no-autostart[list pools with autostart disabled]' \
+        '--uuid[list UUIDs only]' \
+        '--name[list names only]' \
+        '--table[list in table format]' \
+        '--details[display extended details]'
+}
+
+(( $+functions[_virsh_cmd_pool_create_as] )) ||
+_virsh_cmd_pool_create_as() {
+    local -a pool_types
+    pool_types=(dir fs netfs logical disk iscsi 'iscsi-direct' scsi mpath rbd sheepdog gluster zfs vstorage)
+    _arguments \
+        '--print-xml[print XML without creating]' \
+        '--source-host[source hostname]:host' \
+        '--source-path[source path]:path:_files' \
+        '--source-dev[source device]:device:_files' \
+        '--source-name[source name]:name' \
+        '--target[target path]:path:_files' \
+        '--source-format[source format]:format' \
+        '--auth-type[auth type]:type:(chap cephx)' \
+        '--auth-username[auth username]:user' \
+        '--secret-usage[secret usage]:usage' \
+        '--secret-uuid[secret UUID]:uuid' \
+        '--adapter-name[adapter name]:name' \
+        '--adapter-wwnn[adapter WWNN]:wwnn' \
+        '--adapter-wwpn[adapter WWPN]:wwpn' \
+        '--adapter-parent[adapter parent]:parent' \
+        '--build[build the pool]' \
+        '--no-overwrite[do not overwrite existing pool]' \
+        '--overwrite[overwrite existing pool]' \
+        '1:pool name' \
+        "2:pool type:(${pool_types[*]})"
+}
+
+(( $+functions[_virsh_cmd_vol_list] )) ||
+_virsh_cmd_vol_list() {
+    _arguments \
+        '--details[display extended details]' \
+        '--uuid[list UUIDs only]' \
+        '--name[list names only]' \
+        '1:pool:_virsh_pool_arg'
+}
+
+(( $+functions[_virsh_cmd_vol_create_as] )) ||
+_virsh_cmd_vol_create_as() {
+    _arguments \
+        '--capacity[volume capacity]:size' \
+        '--allocation[initial allocation]:size' \
+        '--format[volume format]:format:(raw qcow2 qed vmdk vhd)' \
+        '--backing-vol[backing volume]:volume' \
+        '--backing-vol-format[backing volume format]:format' \
+        '--prealloc-metadata[preallocate metadata]' \
+        '--print-xml[print XML without creating]' \
+        '1:pool:_virsh_pool_arg' \
+        '2:volume name'
+}
+
+(( $+functions[_virsh_cmd_iface_list] )) ||
+_virsh_cmd_iface_list() {
+    _arguments \
+        '--inactive[list inactive interfaces]' \
+        '--all[list all interfaces]'
+}
+
+(( $+functions[_virsh_cmd_iface_bridge] )) ||
+_virsh_cmd_iface_bridge() {
+    _arguments \
+        '--no-stp[disable STP]' \
+        '--delay[STP delay]:seconds' \
+        '--no-start[do not start the bridge]' \
+        '1:interface:_virsh_interface_arg' \
+        '2:bridge name'
+}
+
+(( $+functions[_virsh_cmd_nodedev_list] )) ||
+_virsh_cmd_nodedev_list() {
+    _arguments \
+        '--tree[list as tree]' \
+        '--cap[filter by capability]:cap' \
+        '--inactive[list inactive devices]' \
+        '--all[list all devices]'
+}
+
+(( $+functions[_virsh_cmd_connect] )) ||
+_virsh_cmd_connect() {
+    local -a uris
+    uris=(
+        'qemu\:///system:local QEMU system instance'
+        'qemu\:///session:local QEMU session instance'
+        'qemu+ssh\://\:remote QEMU via SSH'
+        'qemu+tcp\://\:remote QEMU via TCP'
+        'qemu+tls\://\:remote QEMU via TLS'
+        'xen\://\:Xen hypervisor'
+        'lxc\://\:LXC containers'
+        'vz\://\:Virtuozzo'
+    )
+    _describe 'hypervisor URI' uris
+}
+
+(( $+functions[_virsh_cmd_help] )) ||
+_virsh_cmd_help() {
+    local -a topics
+    topics=(
+        domain monitor events host checkpoint interface filter
+        network nodedev secret snapshot backup pool volume virsh
+    )
+    _alternative \
+        'commands:subcommand:_virsh_subcommands' \
+        "topics:help topic:(${topics[*]})"
+}
+
+(( $+functions[_virsh_subcommands] )) ||
+_virsh_subcommands() {
+    local -a cmds
+    cmds=(
+        # Domain Management
+        'attach-device:attach device from an XML file'
+        'attach-disk:attach disk device'
+        'attach-interface:attach network interface'
+        'autostart:autostart a domain'
+        'blkdeviotune:set or query block device I/O tuning'
+        'blkiotune:get or set blkio parameters'
+        'blockcommit:start a block commit operation'
+        'blockcopy:start a block copy operation'
+        'blockjob:manage active block operations'
+        'blockpull:populate a disk from its backing image'
+        'blockresize:resize block device of domain'
+        'change-media:change media of CD or floppy drive'
+        'console:connect to the guest console'
+        'cpu-stats:show domain cpu statistics'
+        'create:create a domain from an XML file'
+        'define:define (but do not start) a domain from an XML file'
+        'desc:show or set domain description or title'
+        'destroy:destroy (stop) a domain'
+        'detach-device:detach device from an XML file'
+        'detach-device-alias:detach device from an alias'
+        'detach-disk:detach disk device'
+        'detach-interface:detach network interface'
+        'domdisplay:domain display connection URI'
+        'domfsfreeze:freeze domain mounted filesystems'
+        'domfsthaw:thaw domain mounted filesystems'
+        'domfsinfo:get information of domain mounted filesystems'
+        'domfstrim:invoke fstrim on domain mounted filesystems'
+        'domhostname:print the domain hostname'
+        'domid:convert domain name or UUID to domain id'
+        'domif-setlink:set link state of a virtual interface'
+        'domiftune:get/set parameters of a virtual interface'
+        'domjobabort:abort active domain job'
+        'domjobinfo:domain job information'
+        'domlaunchsecinfo:get domain launch security info'
+        'domsetlaunchsecstate:set domain launch security state'
+        'domname:convert domain id or UUID to domain name'
+        'domrename:rename a domain'
+        'dompmsuspend:suspend a domain using power management'
+        'dompmwakeup:wakeup a domain from pmsuspended state'
+        'domuuid:convert domain name or id to domain UUID'
+        'domxml-from-native:convert native config to domain XML'
+        'domxml-to-native:convert domain XML to native config'
+        'dump:dump the core of a domain to a file'
+        'dumpxml:domain information in XML'
+        'edit:edit XML configuration for a domain'
+        'get-user-sshkeys:list authorized SSH keys for given user'
+        'inject-nmi:inject NMI to the guest'
+        'iothreadadd:add an IOThread to the guest domain'
+        'iothreaddel:delete an IOThread from the guest domain'
+        'iothreadinfo:view domain IOThreads'
+        'iothreadpin:control domain IOThread affinity'
+        'iothreadset:set IOThread parameters for the guest domain'
+        'managedsave:managed save of a domain state'
+        'managedsave-dumpxml:dump XML for a domain managed save state'
+        'managedsave-edit:edit XML for a domain managed save state'
+        'managedsave-remove:remove managed save of a domain'
+        'managedsave-define:redefine the XML for a domain managed save'
+        'memtune:get or set memory parameters'
+        'migrate:migrate domain to another host'
+        'migrate-compcache:get/set compression cache size'
+        'migrate-setmaxdowntime:set maximum tolerable downtime'
+        'migrate-getmaxdowntime:get maximum tolerable downtime'
+        'migrate-setspeed:set maximum migration bandwidth'
+        'migrate-getspeed:get maximum migration bandwidth'
+        'numatune:get or set numa parameters'
+        'perf:get or set perf event'
+        'reboot:reboot a domain'
+        'reset:reset a domain'
+        'restore:restore a domain from a saved state'
+        'resume:resume a domain'
+        'save:save a domain state to a file'
+        'save-image-define:redefine the XML for a domain save image'
+        'save-image-dumpxml:dump XML for a domain save image'
+        'save-image-edit:edit XML for a domain save image'
+        'schedinfo:show/set scheduler parameters'
+        'send-key:send keycodes to the guest'
+        'send-process-signal:send signals to processes'
+        'setmaxmem:change maximum memory limit'
+        'setmem:change memory allocation'
+        'setvcpus:change number of virtual CPUs'
+        'setvcpu:attach/detach vcpu or groups of threads'
+        'shutdown:gracefully shutdown a domain'
+        'start:start a (previously defined) inactive domain'
+        'suspend:suspend a domain'
+        'ttyconsole:tty console'
+        'undefine:undefine a domain'
+        'update-device:update device from an XML file'
+        'vcpucount:domain vcpu counts'
+        'vcpuinfo:detailed domain vcpu information'
+        'vcpupin:control or query domain vcpu affinity'
+        'emulatorpin:control or query domain emulator affinity'
+        'vncdisplay:vnc display'
+        'guestinfo:query information about the guest'
+        'domdirtyrate-calc:calculate a vm memory dirty rate'
+        'dom-fd-associate:associate a FD with a domain'
+        'domblkthreshold:set threshold for block-threshold event'
+        # Domain Monitoring
+        'domblkerror:show errors on block devices'
+        'domblkinfo:domain block device size information'
+        'domblklist:list all domain blocks'
+        'domblkstat:get device block stats for a domain'
+        'domcontrol:domain control interface state'
+        'domif-getlink:get link state of a virtual interface'
+        'domifaddr:get network interfaces addresses for a running domain'
+        'domiflist:list all domain virtual interfaces'
+        'domifstat:get network interface stats for a domain'
+        'dominfo:domain information'
+        'dommemstat:get memory statistics for a domain'
+        'domstate:domain state'
+        'domstats:get statistics about one or multiple domains'
+        'domtime:domain time'
+        'list:list domains'
+        # Domain Events
+        'event:domain events'
+        # Host and Hypervisor
+        'allocpages:manipulate pages pool size'
+        'capabilities:capabilities'
+        'cpu-baseline:compute baseline CPU'
+        'cpu-compare:compare host CPU with an XML file'
+        'cpu-models:CPU models'
+        'domcapabilities:domain capabilities'
+        'freecell:NUMA free memory'
+        'freepages:NUMA free pages'
+        'hostname:print the hypervisor hostname'
+        'hypervisor-cpu-baseline:compute baseline CPU for a hypervisor'
+        'hypervisor-cpu-compare:compare a CPU with a hypervisor CPU'
+        'maxvcpus:connection vcpu maximum'
+        'node-memory-tune:get or set node memory parameters'
+        'nodecpumap:node cpu map'
+        'nodecpustats:print cpu stats of the node'
+        'nodeinfo:node information'
+        'nodememstats:print memory stats of the node'
+        'nodesevinfo:node SEV information'
+        'nodesuspend:suspend the host node'
+        'sysinfo:print the hypervisor sysinfo'
+        'uri:print the hypervisor canonical URI'
+        'version:show version'
+        # Checkpoint
+        'checkpoint-create:create a checkpoint from XML'
+        'checkpoint-create-as:create a checkpoint from a set of args'
+        'checkpoint-delete:delete a domain checkpoint'
+        'checkpoint-dumpxml:dump XML for a domain checkpoint'
+        'checkpoint-edit:edit XML for a checkpoint'
+        'checkpoint-info:checkpoint information'
+        'checkpoint-list:list checkpoints for a domain'
+        'checkpoint-parent:get the name of the parent of a checkpoint'
+        # Interface
+        'iface-begin:create a snapshot of current interfaces settings'
+        'iface-bridge:create a bridge device'
+        'iface-commit:commit changes made since iface-begin'
+        'iface-define:define a physical host interface from XML'
+        'iface-destroy:destroy a physical host interface'
+        'iface-dumpxml:interface information in XML'
+        'iface-edit:edit XML for a physical host interface'
+        'iface-list:list physical host interfaces'
+        'iface-mac:convert an interface name to MAC address'
+        'iface-name:convert an interface MAC address to name'
+        'iface-rollback:rollback to previous saved configuration'
+        'iface-start:start a physical host interface'
+        'iface-unbridge:undefine a bridge device'
+        'iface-undefine:undefine a physical host interface'
+        # Network Filter
+        'nwfilter-define:define or update a network filter from XML'
+        'nwfilter-dumpxml:network filter information in XML'
+        'nwfilter-edit:edit XML configuration for a network filter'
+        'nwfilter-list:list network filters'
+        'nwfilter-undefine:undefine a network filter'
+        'nwfilter-binding-create:create a network filter binding from XML'
+        'nwfilter-binding-delete:delete a network filter binding'
+        'nwfilter-binding-dumpxml:network filter binding information in XML'
+        'nwfilter-binding-list:list network filter bindings'
+        # Networking
+        'net-autostart:autostart a network'
+        'net-create:create a network from an XML file'
+        'net-define:define a persistent virtual network from XML'
+        'net-desc:show or set network description or title'
+        'net-destroy:destroy a network'
+        'net-dhcp-leases:print lease info for a given network'
+        'net-dumpxml:network information in XML'
+        'net-edit:edit XML configuration for a network'
+        'net-event:network events'
+        'net-info:network information'
+        'net-list:list networks'
+        'net-metadata:show or set network custom XML metadata'
+        'net-name:convert a network UUID to network name'
+        'net-start:start a (previously defined) inactive network'
+        'net-undefine:undefine a persistent network'
+        'net-update:update parts of an existing network configuration'
+        'net-uuid:convert a network name to network UUID'
+        'net-port-list:list network ports'
+        'net-port-create:create a network port from an XML file'
+        'net-port-dumpxml:network port information in XML'
+        'net-port-delete:delete the specified network port'
+        # Node Device
+        'nodedev-create:create a device defined by XML on the node'
+        'nodedev-destroy:destroy a device on the node'
+        'nodedev-detach:detach node device from its device driver'
+        'nodedev-dumpxml:node device details in XML'
+        'nodedev-list:enumerate devices on this host'
+        'nodedev-reattach:reattach node device to its device driver'
+        'nodedev-reset:reset node device'
+        'nodedev-event:node device events'
+        'nodedev-define:define a device by XML on a node'
+        'nodedev-undefine:undefine an inactive node device'
+        'nodedev-start:start an inactive node device'
+        'nodedev-autostart:autostart a defined node device'
+        'nodedev-info:node device information'
+        # Secret
+        'secret-define:define or modify a secret from XML'
+        'secret-dumpxml:secret attributes in XML'
+        'secret-event:secret events'
+        'secret-get-value:output a secret value'
+        'secret-list:list secrets'
+        'secret-set-value:set a secret value'
+        'secret-undefine:undefine a secret'
+        # Snapshot
+        'snapshot-create:create a snapshot from XML'
+        'snapshot-create-as:create a snapshot from a set of args'
+        'snapshot-current:get or set the current snapshot'
+        'snapshot-delete:delete a domain snapshot'
+        'snapshot-dumpxml:dump XML for a domain snapshot'
+        'snapshot-edit:edit XML for a snapshot'
+        'snapshot-info:snapshot information'
+        'snapshot-list:list snapshots for a domain'
+        'snapshot-parent:get the name of the parent of a snapshot'
+        'snapshot-revert:revert a domain to a snapshot'
+        # Backup
+        'backup-begin:start a disk backup of a live domain'
+        'backup-dumpxml:dump XML for an ongoing domain block backup job'
+        # Storage Pool
+        'find-storage-pool-sources-as:find potential storage pool sources'
+        'find-storage-pool-sources:discover potential storage pool sources'
+        'pool-autostart:autostart a pool'
+        'pool-build:build a pool'
+        'pool-create-as:create a pool from a set of args'
+        'pool-create:create a pool from an XML file'
+        'pool-define-as:define a pool from a set of args'
+        'pool-define:define an inactive persistent storage pool from XML'
+        'pool-delete:delete a pool'
+        'pool-destroy:destroy a pool'
+        'pool-dumpxml:pool information in XML'
+        'pool-edit:edit XML configuration for a storage pool'
+        'pool-info:storage pool information'
+        'pool-list:list pools'
+        'pool-name:convert a pool UUID to pool name'
+        'pool-refresh:refresh a pool'
+        'pool-start:start a (previously defined) inactive pool'
+        'pool-undefine:undefine an inactive pool'
+        'pool-uuid:convert a pool name to pool UUID'
+        'pool-event:storage pool events'
+        'pool-capabilities:storage pool capabilities'
+        # Storage Volume
+        'vol-clone:clone a volume'
+        'vol-create-as:create a volume from a set of args'
+        'vol-create:create a vol from an XML file'
+        'vol-create-from:create a vol using another volume as input'
+        'vol-delete:delete a vol'
+        'vol-download:download volume contents to a file'
+        'vol-dumpxml:vol information in XML'
+        'vol-info:storage vol information'
+        'vol-key:returns the volume key for a given volume name or path'
+        'vol-list:list vols'
+        'vol-name:returns the volume name for a given volume key or path'
+        'vol-path:returns the volume path for a given volume name or key'
+        'vol-pool:returns the storage pool for a given volume key or path'
+        'vol-resize:resize a vol'
+        'vol-upload:upload file contents to a volume'
+        'vol-wipe:wipe a vol'
+        # Virsh itself
+        'cd:change the current directory'
+        'echo:echo arguments'
+        'exit:quit this interactive terminal'
+        'help:print help'
+        'pwd:print the current directory'
+        'quit:quit this interactive terminal'
+        'connect:connect to hypervisor'
+    )
+    _describe 'virsh command' cmds
+}
+
+# --- Main completion function ---
+
+_virsh() {
+    local context state state_descr line
+    typeset -A opt_args
+
+    _arguments -C \
+        '(-c --connect)'{-c,--connect}'[hypervisor connection URI]:uri:_virsh_cmd_connect' \
+        '(-d --debug)'{-d,--debug}'[debug level (0-4)]:level:(0 1 2 3 4)' \
+        '(-e --escape)'{-e,--escape}'[set escape sequence for console]:sequence' \
+        '(-h --help)'{-h,--help}'[print help]' \
+        '(-k --keepalive-interval)'{-k,--keepalive-interval}'[keepalive interval in seconds]:seconds' \
+        '(-K --keepalive-count)'{-K,--keepalive-count}'[keepalive count before disconnect]:count' \
+        '(-l --log)'{-l,--log}'[output logging to file]:file:_files' \
+        '(-q --quiet)'{-q,--quiet}'[quiet mode]' \
+        '(-r --readonly)'{-r,--readonly}'[connect readonly]' \
+        '(-t --timing)'{-t,--timing}'[print timing information]' \
+        '(-v --version)'{-v,--version}'[print short version]' \
+        '--version[print version]:version type:(short long)' \
+        '1:command:->subcommand' \
+        '*::args:->args'
+
+    case "$state" in
+        subcommand)
+            _virsh_subcommands
+            ;;
+        args)
+            local subcmd="${line[1]}"
+            case "$subcmd" in
+                # --- Domain commands ---
+                list)                   _virsh_cmd_list ;;
+                autostart)              _virsh_cmd_autostart ;;
+                undefine)               _virsh_cmd_undefine ;;
+                migrate)                _virsh_cmd_migrate ;;
+                define|create)
+                    _arguments '1:XML file:_files -g "*.xml"' ;;
+                restore|save-image-define|save-image-dumpxml|save-image-edit)
+                    _arguments '1:file:_files' ;;
+
+                # Commands with a single domain argument
+                console|destroy|domblkerror|domblkinfo|domblklist|domblkstat|\
+                domcontrol|domif-getlink|domifaddr|domiflist|domifstat|\
+                dominfo|dommemstat|domstate|domstats|domtime|\
+                domhostname|domuuid|domid|domname|\
+                domjobabort|domjobinfo|domlaunchsecinfo|domsetlaunchsecstate|\
+                domdisplay|domfsfreeze|domfsthaw|domfsinfo|domfstrim|\
+                cpu-stats|inject-nmi|reboot|reset|resume|send-key|\
+                send-process-signal|shutdown|start|suspend|\
+                dompmsuspend|dompmwakeup|domrename|ttyconsole|\
+                vncdisplay|guestinfo|domblkthreshold|\
+                iothreadinfo|iothreadpin|iothreadset|iothreaddel|iothreadadd|\
+                vcpucount|vcpuinfo|vcpupin|emulatorpin|\
+                perf|schedinfo|setmaxmem|setmem|setvcpus|setvcpu|\
+                blkdeviotune|blkiotune|blockjob|blockpull|blockresize|blockcommit|blockcopy|\
+                change-media|desc|domif-setlink|domiftune|\
+                get-user-sshkeys|numatune|memtune|\
+                dumpxml|edit|update-device|attach-device|detach-device|detach-device-alias|\
+                attach-disk|detach-disk|attach-interface|detach-interface|\
+                dump|save|managedsave|managedsave-remove|\
+                migrate-compcache|migrate-setmaxdowntime|\
+                migrate-getmaxdowntime|migrate-setspeed|migrate-getspeed|\
+                domdirtyrate-calc|dom-fd-associate|\
+                backup-begin|backup-dumpxml|\
+                managedsave-dumpxml|managedsave-edit|managedsave-define|\
+                snapshot-create|snapshot-dumpxml|snapshot-info|\
+                snapshot-list|snapshot-parent|snapshot-current|\
+                checkpoint-create|checkpoint-dumpxml|checkpoint-info|\
+                checkpoint-list|checkpoint-parent)
+                    _virsh_cmd_domain ;;
+
+                # Snapshot commands that also take a snapshot name
+                snapshot-delete|snapshot-edit|snapshot-revert)
+                    _virsh_cmd_snapshot_with_name ;;
+
+                snapshot-create-as)
+                    _virsh_cmd_snapshot_create_as ;;
+
+                # Checkpoint commands that also take a checkpoint name
+                checkpoint-delete|checkpoint-edit)
+                    _virsh_cmd_checkpoint_with_name ;;
+
+                checkpoint-create-as)
+                    _virsh_cmd_checkpoint_create_as ;;
+
+                # --- Network commands ---
+                net-list)               _virsh_cmd_net_list ;;
+                net-create|net-define)
+                    _arguments '1:XML file:_files -g "*.xml"' ;;
+                net-autostart|net-destroy|net-dumpxml|net-edit|net-info|\
+                net-name|net-start|net-undefine|net-uuid|net-desc|\
+                net-dhcp-leases|net-metadata|net-update|net-event|\
+                net-port-list|net-port-create|net-port-dumpxml|net-port-delete)
+                    _arguments '1:network:_virsh_network_arg' ;;
+
+                # --- Storage pool commands ---
+                pool-list)              _virsh_cmd_pool_list ;;
+                pool-create|pool-define)
+                    _arguments '1:XML file:_files -g "*.xml"' ;;
+                pool-create-as|pool-define-as)
+                    _virsh_cmd_pool_create_as ;;
+                pool-autostart|pool-build|pool-destroy|pool-dumpxml|pool-edit|\
+                pool-info|pool-name|pool-refresh|pool-start|pool-undefine|\
+                pool-uuid|pool-delete|pool-event)
+                    _arguments '1:pool:_virsh_pool_arg' ;;
+
+                # --- Storage volume commands ---
+                vol-list)               _virsh_cmd_vol_list ;;
+                vol-create)
+                    _arguments '1:XML file:_files -g "*.xml"' ;;
+                vol-create-as)          _virsh_cmd_vol_create_as ;;
+                vol-clone|vol-delete|vol-download|vol-dumpxml|vol-info|\
+                vol-key|vol-name|vol-path|vol-pool|vol-resize|\
+                vol-upload|vol-wipe|vol-create-from)
+                    _arguments \
+                        '--pool[pool name]:pool:_virsh_pool_arg' \
+                        '1:volume name or path' ;;
+
+                # --- Interface commands ---
+                iface-list)             _virsh_cmd_iface_list ;;
+                iface-define)
+                    _arguments '1:XML file:_files -g "*.xml"' ;;
+                iface-bridge)           _virsh_cmd_iface_bridge ;;
+                iface-destroy|iface-dumpxml|iface-edit|iface-mac|iface-start|\
+                iface-unbridge|iface-undefine)
+                    _arguments '1:interface:_virsh_interface_arg' ;;
+
+                # --- Network filter commands ---
+                nwfilter-define|nwfilter-binding-create)
+                    _arguments '1:XML file:_files -g "*.xml"' ;;
+                nwfilter-dumpxml|nwfilter-edit|nwfilter-undefine)
+                    _arguments '1:network filter:_virsh_nwfilter_arg' ;;
+
+                # --- Secret commands ---
+                secret-define)
+                    _arguments '1:XML file:_files -g "*.xml"' ;;
+                secret-dumpxml|secret-get-value|secret-set-value|\
+                secret-undefine|secret-event)
+                    _arguments '1:secret:_virsh_secret_arg' ;;
+
+                # --- Node device commands ---
+                nodedev-list)           _virsh_cmd_nodedev_list ;;
+                nodedev-create|nodedev-define)
+                    _arguments '1:XML file:_files -g "*.xml"' ;;
+                nodedev-destroy|nodedev-detach|nodedev-dumpxml|nodedev-reattach|\
+                nodedev-reset|nodedev-undefine|nodedev-start|nodedev-autostart|nodedev-info)
+                    _arguments '1:device:_virsh_nodedev_arg' ;;
+
+                # --- Host/hypervisor commands ---
+                cpu-compare|hypervisor-cpu-compare|\
+                cpu-baseline|hypervisor-cpu-baseline)
+                    _arguments '1:XML file:_files -g "*.xml"' ;;
+
+                version)
+                    _arguments '--daemon[display daemon version too]' ;;
+
+                connect)
+                    _arguments '1:URI:_virsh_cmd_connect' ;;
+
+                help)
+                    _virsh_cmd_help ;;
+            esac
+            ;;
+    esac
+}
+
+_virsh "$@"
